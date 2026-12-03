@@ -86,6 +86,7 @@ export function Auth({ onClose, onUser }) {
         const needsConsent =
           keepSignedIn &&
           !prefs.secureStorage &&
+          !prefs.appManagedCredentials &&
           !(prefs.persistLogin && prefs.allowUnencrypted);
         if (
           needsConsent &&

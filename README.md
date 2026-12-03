@@ -17,7 +17,7 @@ see the license for details.
 
 The supplied `public/aroac-logo.png` is used in the sidebar and About dialog. `node scripts/generate-icons.js` produces Linux PNG, Windows ICO, macOS ICNS and iOS asset-catalog icons from the same source. The Linux x64 AppImage and archive include the green-and-white logo. Native Windows/macOS/iOS packages have **not** been compiled or signed with this artwork here; the historical 0.3.13-preview.12 assets predate it. The legacy application identifier remains to preserve existing local data. The Android scaffold is unsupported and was not regenerated.
 
-## Desktop preview · 0.4.8-preview.4
+## Desktop preview · 0.4.8-preview.5
 
 - Added a right-side Repeaters panel for the selected map location. It lists every displayed green repeater footprint, nearest first, with distance, receive/transmit frequencies, offset, mode and the directory’s encode/decode fields.
 
@@ -27,7 +27,7 @@ The [AROAC 0.4.7 release notes](docs/releases/0.4.7.md) describe the Linux x64 A
 
 ## Optional relay preview (0.4.1 desktop)
 
-Current source adds consented, profile-private device messaging through an optional `oarsvr` relay: adjacent `settings.yaml` auto-import only when unset, manual override, OS-vault-protected identities, signed registration, independently verified peer keys, libsodium sealed messages, persistent outbox and explicit quarantine/discard. Core accounts/data remain entirely local. **Optional in 0.4.1; this integration has not had an independent security audit.** See [setup, privacy, test scope and limitations](docs/relay.md).
+Current source adds consented, profile-private device messaging through an optional `oarsvr` relay: adjacent `settings.yaml` auto-import only when unset, manual override, encrypted identities, signed registration, independently verified peer keys, libsodium sealed messages, persistent outbox and explicit quarantine/discard. Core accounts/data remain entirely local. **Optional in 0.4.1; this integration has not had an independent security audit.** See [setup, privacy, test scope and limitations](docs/relay.md).
 
 ## Version 0.3.12
 
@@ -192,7 +192,7 @@ These routes are account-scoped in the UI/API, not an encryption boundary. Displ
 - **Work offline** disables AROAC’s external imagery/feed requests. Profiles and logbook remain usable. Saved observations are returned with stale/offline labels; uncached imagery is unavailable.
 - There is no automatic cloud upload or cross-device synchronization.
 - Passwords are salted/scrypt-hashed and never saved by the login UI. The left-aligned **Remember my callsign** slider below the callsign field remembers only the callsign on this device. By default, desktop sign-in survives navigation/reloads but ends on sign-out or application quit. **Settings → Login → Keep me signed in across restarts** opts into restoring the local session without a timed expiry until manual sign-out; disabling it removes the stored token but keeps the current process signed in until quit. This is local session memory, not third-party identity-provider SSO.
-- Persistent tokens use the OS secret store when available. Otherwise the app requires explicit confirmation before saving an **unencrypted bearer token** in `local-session.json`, restricted to the OS user (0600, atomically replaced). Anyone able to read that token can access the local profile; enable only on a trusted/protected device. No plaintext password is stored. Sign-out revokes the database session and clears stored tokens; startup revokes abandoned process-only sessions. The SQLite database itself is not encrypted.
+- On Linux, persistent tokens use AROAC’s encrypted local vault, never the desktop keyring or plaintext storage. The local key is restricted to the Linux user, not protected from processes running as that user. Other desktop platforms use the OS secret store when available and otherwise require explicit confirmation before saving an **unencrypted bearer token** in `local-session.json`, restricted to the OS user (0600, atomically replaced). Anyone able to read that token can access the local profile; enable only on a trusted/protected device. No plaintext password is stored. Sign-out revokes the database session and clears stored tokens; startup revokes abandoned process-only sessions. The SQLite database itself is not encrypted.
 
 Profiles are local to the installation. Callsign ownership is self-declared, not verified by a licensing authority. Password recovery is not implemented. Accounts made in the old external-server prototype are not automatically imported into this local database.
 

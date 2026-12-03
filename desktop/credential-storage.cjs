@@ -1,21 +1,9 @@
-// Configure Chromium before app.ready. Never substitute basic/plaintext storage.
-function configureCredentialStorage(
-  app,
-  platform = process.platform,
-  env = process.env,
-) {
-  if (platform !== "linux" || app.commandLine.hasSwitch("password-store"))
-    return;
-  const desktop = [
-    env.XDG_CURRENT_DESKTOP,
-    env.DESKTOP_SESSION,
-    env.KDE_SESSION_VERSION || env.KDE_FULL_SESSION === "true" ? "KDE" : "",
-  ]
-    .filter(Boolean)
-    .join(":");
-  // Keep Chromium's version-aware KWallet selection on KDE/Plasma.
-  if (/kde|plasma/i.test(desktop)) return;
-  app.commandLine.appendSwitch("password-store", "gnome-libsecret");
+// Keep Chromium away from Secret Service and KWallet, even with legacy launch
+// flags. AROAC never uses Chromium's basic storage for credentials.
+function configureCredentialStorage(app, platform = process.platform) {
+  if (platform !== "linux") return;
+  app.commandLine.removeSwitch("password-store");
+  app.commandLine.appendSwitch("password-store", "basic");
 }
 
 function createCredentialStorage(storage, platform = process.platform) {

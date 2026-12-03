@@ -14,7 +14,7 @@ import {
 } from "./relay-crypto.js";
 
 // Optional transport only. All persisted credentials, peer pins and message text
-// require OS-protected storage; this never uses AROAC's plaintext session fallback.
+// require encrypted storage; this never uses AROAC's plaintext session fallback.
 export class RelayClient {
   constructor({
     directory,
@@ -23,7 +23,7 @@ export class RelayClient {
     storageStatus = () => ({
       available: secure(),
       message:
-        "OS-protected credential storage is unavailable. Unlock your OS credential vault and restart AROAC; plaintext relay storage is not permitted.",
+        "Encrypted credential storage is unavailable. Plaintext relay storage is not permitted.",
     }),
     offline = () => false,
     fetcher = fetch,
@@ -76,7 +76,7 @@ export class RelayClient {
     if (!this.secure()) throw Error(this.storageStatus().message);
     if (this.lockedReads.has(key))
       throw Error(
-        "Saved relay data remains locked. Unlock your OS vault, then use Retry credential storage. Data has not been replaced.",
+        "Saved relay data remains locked. Check the storage guidance, then use Retry credential storage. Data has not been replaced.",
       );
     if (fs.statSync(this.file(key)).size > 12_000_000)
       throw Error("Relay storage exceeds its safety limit.");
@@ -158,7 +158,7 @@ export class RelayClient {
         return;
       } catch {
         this.importError =
-          "Adjacent settings.yaml could not be imported. Use manual import after checking its contents and OS credential storage.";
+          "Adjacent settings.yaml could not be imported. Use manual import after checking its contents and credential storage.";
         return;
       }
     }

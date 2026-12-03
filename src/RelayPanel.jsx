@@ -103,8 +103,8 @@ export default function RelayPanel({ user }) {
           <p>
             {state.storage?.message ||
               (!state.secureStorage
-                ? "OS-protected credential storage is unavailable. Unlock your OS credential vault, then retry or restart AROAC. Plaintext key storage is not permitted."
-                : "OS-protected credential storage is available.")}
+                ? "Encrypted credential storage is unavailable. Plaintext key storage is not permitted."
+                : "Encrypted credential storage is available.")}
           </p>
           <button disabled={busy} onClick={() => run("retry-storage")}>
             Retry credential storage
@@ -113,8 +113,8 @@ export default function RelayPanel({ user }) {
             Restart AROAC
           </button>
           <p>
-            Retry after unlocking your vault. If it is still unavailable, fully
-            restart AROAC. Never delete saved relay data to fix a vault error.
+            Follow the storage guidance above, then retry or restart AROAC.
+            Never delete saved relay data to fix a vault error.
           </p>
         </div>
       )}

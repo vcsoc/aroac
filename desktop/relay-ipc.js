@@ -48,9 +48,9 @@ export function installRelay({
         buttons: ["Cancel", "Restart AROAC"],
         defaultId: 0,
         cancelId: 0,
-        message: "Restart AROAC to reconnect to your OS credential vault?",
+        message: "Restart AROAC to retry credential storage?",
         detail:
-          "Save any unfinished edits first. Existing relay data and backend launch options will be preserved.",
+          "Save any unfinished edits first. Existing relay data will be preserved.",
       });
       if (result.response === 1) {
         // Relaunch the durable AppImage, not its temporary mounted executable.

@@ -7,7 +7,7 @@ import policy from "../desktop/credential-storage.cjs";
 import { RelayClient } from "../desktop/relay-client.js";
 
 const { configureCredentialStorage, createCredentialStorage } = policy;
-test("pre-ready backend policy respects native platforms, explicit choices and KDE aliases", () => {
+test("pre-ready policy disables Linux keyrings across desktops and launch overrides", () => {
   for (const [platform, env, explicit, expected] of [
     ["linux", { XDG_CURRENT_DESKTOP: "Hyprland" }, false, "gnome-libsecret"],
     ["linux", {}, false, "gnome-libsecret"],
@@ -20,11 +20,11 @@ test("pre-ready backend policy respects native platforms, explicit choices and K
     ["darwin", {}, false, null],
     ["win32", {}, false, null],
   ]) {
-    let selected = null;
+    let selected = explicit ? "gnome-libsecret" : null;
     configureCredentialStorage(
       {
         commandLine: {
-          hasSwitch: () => explicit,
+          removeSwitch: () => { selected = null; },
           appendSwitch: (key, value) => {
             assert.equal(key, "password-store");
             selected = value;
@@ -34,7 +34,7 @@ test("pre-ready backend policy respects native platforms, explicit choices and K
       platform,
       env,
     );
-    assert.equal(selected, expected);
+    assert.equal(selected, platform === "linux" ? "basic" : expected);
   }
 });
 test("diagnostics fail closed, redact OS errors and avoid Linux-only API on other platforms", () => {

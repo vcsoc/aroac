@@ -14,7 +14,11 @@ const {
   createCredentialStorage,
 } = require("./credential-storage.cjs");
 configureCredentialStorage(app);
-const credentialStorage = createCredentialStorage(safeStorage);
+const { createLocalVault } = require("./local-vault.cjs");
+const appManagedCredentials = process.platform === "linux";
+const credentialStorage = appManagedCredentials
+  ? createLocalVault(app.getPath("userData"))
+  : createCredentialStorage(safeStorage);
 const fs = require("node:fs");
 const { execFile } = require("node:child_process");
 const { withVerifiedBackup } = require("./uv5r.cjs");
@@ -66,10 +70,8 @@ function storeSession() {
   delete config.sessionPlain;
   if (config.persistLogin && sessionToken) {
     if (canEncrypt())
-      config.session = safeStorage
-        .encryptString(sessionToken)
-        .toString("base64");
-    else if (config.allowUnencrypted) config.sessionPlain = sessionToken;
+      config.session = credentialStorage.encryptString(sessionToken).toString("base64");
+    else if (!appManagedCredentials && config.allowUnencrypted) config.sessionPlain = sessionToken;
   }
   save();
 }
@@ -85,10 +87,11 @@ function load() {
     if (!Object.hasOwn(config, "persistLogin") && canEncrypt())
       config.persistLogin = true;
     if (config.persistLogin === true && config.session && canEncrypt())
-      sessionToken = safeStorage.decryptString(
+      sessionToken = credentialStorage.decryptString(
         Buffer.from(config.session, "base64"),
       );
     if (
+      !appManagedCredentials &&
       config.persistLogin &&
       config.allowUnencrypted &&
       typeof config.sessionPlain === "string" &&
@@ -261,6 +264,11 @@ async function start() {
   });
   localOrigin = "http://127.0.0.1:" + localServer.address().port;
   load();
+  if (appManagedCredentials && (config.sessionPlain || config.allowUnencrypted)) {
+    delete config.sessionPlain;
+    delete config.allowUnencrypted;
+    save();
+  }
   // Revoke abandoned process-only sessions, including after an unclean exit.
   if (
     sessionToken ||
@@ -540,17 +548,20 @@ async function start() {
       if (value !== undefined) {
         if (typeof value !== "boolean" || typeof allowUnencrypted !== "boolean")
           throw Error("Invalid login preference");
+        if (value && !canEncrypt() && appManagedCredentials)
+          throw Error("AROAC's local credential vault is unavailable. Sign in without persistence or check your app profile permissions.");
         if (value && !canEncrypt() && !allowUnencrypted)
           throw Error(
             "Confirm unencrypted session storage on this trusted device, or configure an OS secret store.",
           );
         config.persistLogin = value;
-        config.allowUnencrypted = value && allowUnencrypted;
+        config.allowUnencrypted = !appManagedCredentials && value && allowUnencrypted;
         storeSession();
       }
       return {
         persistLogin: !!config.persistLogin,
         secureStorage: canEncrypt(),
+        appManagedCredentials,
         allowUnencrypted: !!config.allowUnencrypted,
       };
     },
