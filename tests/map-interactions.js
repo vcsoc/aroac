@@ -6,6 +6,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { normalizeRepeaters } from "../server/repeaters.js";
 import { DEFAULT_COVERAGE } from "../shared/coverage.js";
+import { createExpression } from "@maplibre/maplibre-gl-style-spec";
 const directory = mkdtempSync(path.join(tmpdir(), "oar-map-interactions-"));
 let app;
 async function projectedPoint(page, lng, lat) {
@@ -50,6 +51,9 @@ async function rangeCamera(page) {
           return {
             zoom: map.getZoom(),
             moving: map.isMoving(),
+            ringPaint: ["line-color", "line-width", "line-opacity"].map((name) =>
+              map.getPaintProperty("coverage-ranges", name),
+            ),
             fits:
               points.length > 0 &&
               points.every(([lng, lat]) => {
@@ -72,6 +76,24 @@ async function rangeCamera(page) {
     }
     throw Error("Map instance not available");
   });
+}
+async function expectRingFocus(page, highlighted) {
+  await expect.poll(async () => {
+    const { ringPaint } = await rangeCamera(page);
+    return [
+      { kind: "secondary", repeaterId: "hearham-1" },
+      { kind: "secondary", repeaterId: "another-repeater" },
+      { kind: "direct" },
+    ].map((properties) => ringPaint.map((paint, index) => {
+      const { value } = createExpression(paint, `coverage-ranges.paint[${index}]`);
+      const evaluated = value.evaluate({ zoom: 10 }, { properties });
+      return index === 0 ? evaluated.toString() : evaluated;
+    }));
+  }).toEqual([
+    highlighted ? ["#ffdf75", 4.5, 1] : ["#7fe3a0", 2.5, 0.9],
+    ["#7fe3a0", 2.5, highlighted ? 0.22 : 0.9],
+    ["#66cfff", 2.5, 0.9],
+  ]);
 }
 async function launch() {
   app = await _electron.launch({
@@ -356,10 +378,17 @@ try {
   await expect(repeaterList).toContainText("N0TEST2");
   await expect(repeaterList).toContainText("DMR");
   await bandSelector.selectOption("2m");
+  await expectRingFocus(page, false);
+  await repeaterList.getByRole("heading", { name: "N0TEST", exact: true }).hover();
+  await expectRingFocus(page, true);
+  await coverageDrawer.getByRole("heading", { name: "Repeaters", exact: true }).hover();
+  await expectRingFocus(page, false);
   await repeaterList.getByRole("button", { name: "Details for N0TEST" }).click();
   await expect(page.getByRole("heading", { name: "Repeater details", exact: true })).toBeVisible();
+  await expectRingFocus(page, true);
   await page.getByRole("button", { name: "Back to coverage repeaters" }).click();
   await expect(repeaterList).toBeVisible();
+  await expectRingFocus(page, true);
   await coverageDrawer.getByRole("button", { name: "Close side panel" }).click();
   await left.getByRole("tab", { name: "General", exact: true }).click();
   // Clicking a cluster expands it; individual repeaters then open the details drawer.
@@ -416,7 +445,7 @@ try {
   );
   await expect(page.locator(".world-map")).toHaveAttribute(
     "data-coverage-count",
-    "4",
+    "3",
   );
   await page
     .getByRole("combobox", { name: "Coverage band" })
@@ -545,7 +574,7 @@ try {
   );
   await expect(page.locator(".world-map")).toHaveAttribute(
     "data-coverage-count",
-    "4",
+    "3",
   );
   await left.getByRole("tab", { name: "Range", exact: true }).click();
   await expect(

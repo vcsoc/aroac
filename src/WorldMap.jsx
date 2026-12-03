@@ -51,6 +51,7 @@ export default function WorldMap({
   activePinId,
   repeaters = emptyGeoJSON.features,
   selectedRepeaterId,
+  highlightedRepeaterId,
   movingPinId,
   onPinMove,
   onPinSelect,
@@ -86,7 +87,7 @@ export default function WorldMap({
     onContextClose,
     onCancelMove,
   };
-  useCoverageLayer(map, ready, coverage);
+  useCoverageLayer(map, ready, coverage, highlightedRepeaterId);
   useStreetLabels(map, ready, streets, host);
   useCityLabels(map, ready, cities, host);
   useSavedPins(map, ready, pins, interactions, activePinId);

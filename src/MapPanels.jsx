@@ -644,8 +644,10 @@ export function CoverageRepeaters({
   coverage,
   showRepeaters,
   directory,
+  onPreview,
   onDetails,
 }) {
+  useEffect(() => () => onPreview(null), [onPreview, origin, coverage.band.id, showRepeaters, coverage.settings.enabled]);
   let reason;
   if (!showRepeaters)
     reason = "Turn on Show repeaters to see coverage candidates.";
@@ -692,7 +694,13 @@ export function CoverageRepeaters({
           aria-label="Repeaters with coverage rings"
         >
           {displayedRepeaters.map(({ repeater, distanceKm }) => (
-            <li key={repeater.id}>
+            <li
+              key={repeater.id}
+              onPointerEnter={(event) => {
+                if (event.pointerType !== "touch") onPreview(repeater.id);
+              }}
+              onPointerLeave={() => onPreview(null)}
+            >
               <div className="coverage-repeater-heading">
                 <h3>{repeater.callsign || "Unnamed repeater"}</h3>
                 <strong>{distanceKm.toFixed(1)} km</strong>
@@ -702,6 +710,12 @@ export function CoverageRepeaters({
               <button
                 type="button"
                 aria-label={`Details for ${repeater.callsign || "unnamed repeater"}`}
+                onFocus={(event) => {
+                  if (event.currentTarget.matches(":focus-visible")) onPreview(repeater.id);
+                }}
+                onBlur={(event) => {
+                  if (!event.currentTarget.closest("li")?.matches(":hover")) onPreview(null);
+                }}
                 onClick={() => onDetails(repeater.id)}
               >
                 Details

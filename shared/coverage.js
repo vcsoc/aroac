@@ -200,6 +200,7 @@ export function repeaterFootprint(repeater, input) {
     radiusKm,
     feature: rangeRing(repeater, radiusKm, {
       kind: "selected-repeater",
+      repeaterId: repeater.id ?? null,
       label: repeater.callsign || "Selected repeater",
     }),
   };

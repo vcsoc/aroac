@@ -298,6 +298,7 @@ function Atlas({
   activePinId,
   repeaters,
   selectedRepeaterId,
+  highlightedRepeaterId,
   movingPinId,
   onPinMove,
   onPinSelect,
@@ -368,6 +369,7 @@ function Atlas({
             activePinId={activePinId}
             repeaters={repeaters}
             selectedRepeaterId={selectedRepeaterId}
+            highlightedRepeaterId={highlightedRepeaterId}
             movingPinId={movingPinId}
             onPinMove={onPinMove}
             onPinSelect={onPinSelect}
@@ -508,6 +510,7 @@ function Workspace({ user, demoMode, setUser, page, setPage }) {
     [movingPinId, setMovingPinId] = useState(null),
     [repeaterIds, setRepeaterIds] = useState([]),
     [activeRepeaterId, setActiveRepeaterId] = useState(null);
+  const [previewRepeaterId, setPreviewRepeaterId] = useState(null);
   const setNotice = toast;
   const tutorialSnapshot = useRef(null);
   const startTutorial = () => {
@@ -660,7 +663,8 @@ function Workspace({ user, demoMode, setUser, page, setPage }) {
     if (showRepeaters && coverageSettings.enabled && selectedRepeater) {
       const footprint = repeaterFootprint(selectedRepeater, coverageSettings);
       if (footprint) {
-        result.features.push(footprint.feature);
+        if (!result.displayedRepeaters.some(({ repeater }) => repeater.id === selectedRepeater.id))
+          result.features.push(footprint.feature);
         result.selectedRepeater = {
           ...footprint,
           callsign: selectedRepeater.callsign,
@@ -675,6 +679,10 @@ function Workspace({ user, demoMode, setUser, page, setPage }) {
     directory.value,
     selectedRepeater,
   ]);
+  const highlightedRepeaterId =
+    drawer === "repeaters" && coverage.displayedRepeaters.some(({ repeater }) => repeater.id === previewRepeaterId)
+      ? previewRepeaterId
+      : coverage.selectedRepeater?.feature.properties.repeaterId;
   const mapPage = page === "dashboard" || page === "atlas";
   const coverageListReady = showRepeaters && coverageSettings.enabled && !coverage.band.hf;
   useEffect(() => {
@@ -1218,6 +1226,7 @@ function Workspace({ user, demoMode, setUser, page, setPage }) {
                     : NO_REPEATERS
                 }
                 selectedRepeaterId={activeRepeaterId}
+                highlightedRepeaterId={highlightedRepeaterId}
                 movingPinId={movingPinId}
                 onPinMove={movePin}
                 onPinSelect={selectPin}
@@ -1641,6 +1650,7 @@ function Workspace({ user, demoMode, setUser, page, setPage }) {
             coverage={coverage}
             showRepeaters={showRepeaters}
             directory={directory}
+            onPreview={setPreviewRepeaterId}
             onDetails={(id) => selectRepeaters([id])}
           />
         ) : drawer === "repeater" ? (

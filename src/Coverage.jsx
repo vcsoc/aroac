@@ -201,7 +201,7 @@ export function CoverageControls({
   );
 }
 
-export function useCoverageLayer(map, ready, coverage) {
+export function useCoverageLayer(map, ready, coverage, highlightedRepeaterId) {
   const lastFit = useRef(null);
   useEffect(() => {
     const m = map.current;
@@ -296,4 +296,24 @@ export function useCoverageLayer(map, ready, coverage) {
       essential: false,
     });
   }, [ready, coverage, map]);
+  useEffect(() => {
+    const m = map.current;
+    if (!ready || !m?.getLayer("coverage-ranges")) return;
+    const layer = "coverage-ranges";
+    const kind = ["get", "kind"];
+    const isRepeater = ["in", kind, ["literal", ["secondary", "selected-repeater"]]];
+    const hasHighlight = highlightedRepeaterId != null;
+    const isHighlight = hasHighlight
+      ? ["all", isRepeater, ["==", ["get", "repeaterId"], highlightedRepeaterId]]
+      : false;
+    m.setPaintProperty(layer, "line-color", [
+      "case", isHighlight, "#ffdf75",
+      ["match", kind, "secondary", "#7fe3a0", "selected-repeater", "#ffcc66", "#66cfff"],
+    ]);
+    m.setPaintProperty(layer, "line-width", ["case", isHighlight, 4.5, 2.5]);
+    m.setPaintProperty(layer, "line-opacity", [
+      "case", isHighlight, 1, ["all", hasHighlight, isRepeater], 0.22, 0.9,
+    ]);
+    m.setLayoutProperty(layer, "line-sort-key", ["case", isHighlight, 1, 0]);
+  }, [ready, map, highlightedRepeaterId]);
 }
