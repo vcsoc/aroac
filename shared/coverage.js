@@ -213,6 +213,7 @@ export function buildCoverage(origin, input, repeaters = []) {
     band,
     settings,
     directKm: 0,
+    displayedRepeaters: [],
     eligible: 0,
     shown: 0,
     capped: false,
@@ -271,9 +272,8 @@ export function buildCoverage(origin, input, repeaters = []) {
     )
     .sort((a, b) => a.distance - b.distance);
   result.eligible = candidates.length;
-  result.shown = Math.min(40, candidates.length);
   result.capped = candidates.length > 40;
-  for (const { p } of candidates.slice(0, 40)) {
+  for (const { p, distance } of candidates.slice(0, 40)) {
     // Symmetric assumed equipment/power. Directory does not provide reliable site heights or ERP.
     const radius = localRadius(
       settings,
@@ -281,7 +281,16 @@ export function buildCoverage(origin, input, repeaters = []) {
       settings.repeaterHeight,
       settings.rxHeight,
     );
-    add(p, radius, "secondary", p.callsign || "Candidate repeater");
+    if (radius <= 0.01) continue;
+    result.features.push(
+      rangeRing(p, radius, {
+        kind: "secondary",
+        label: p.callsign || "Candidate repeater",
+        repeaterId: p.id,
+      }),
+    );
+    result.displayedRepeaters.push({ repeater: p, distanceKm: distance });
   }
+  result.shown = result.displayedRepeaters.length;
   return result;
 }

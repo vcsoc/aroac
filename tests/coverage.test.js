@@ -106,18 +106,30 @@ test("secondary circles include only same-band candidate sites within assumed re
   ];
   const result = buildCoverage(origin, { enabled: true }, rows);
   assert.equal(result.shown, 1);
-  assert.equal(
-    result.features.filter((f) => f.properties.kind === "secondary").length,
-    1,
+  assert.deepEqual(result.displayedRepeaters, [{ repeater: rows[0], distanceKm: 0 }]);
+  assert.deepEqual(
+    result.features.filter((f) => f.properties.kind === "secondary").map((f) => f.properties.repeaterId),
+    ["near"],
   );
   const capped = buildCoverage(
     origin,
     { enabled: true },
-    Array.from({ length: 50 }, (_, id) => ({ ...rows[0], id })),
+    Array.from({ length: 50 }, (_, id) => ({ ...rows[0], id, lat: origin.lat + (49 - id) / 1000 })),
   );
   assert.equal(capped.shown, 40);
   assert.equal(capped.capped, true);
   assert.equal(capped.eligible, 50);
+  assert.deepEqual(
+    capped.displayedRepeaters.map(({ repeater }) => repeater.id),
+    Array.from({ length: 40 }, (_, i) => 49 - i),
+  );
+  assert.deepEqual(
+    capped.features.filter((f) => f.properties.kind === "secondary").map((f) => f.properties.repeaterId),
+    capped.displayedRepeaters.map(({ repeater }) => repeater.id),
+  );
+  const second = capped.displayedRepeaters[1];
+  assert.equal(second.distanceKm, distanceKm(origin, second.repeater));
+  assert.ok(second.distanceKm > 0);
 });
 test("range rings preserve geodesic radius and split dateline without globe-spanning edges", () => {
   for (const center of [

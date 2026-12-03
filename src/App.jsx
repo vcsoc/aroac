@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   Radio,
+  RadioTower,
   LayoutDashboard,
   Globe2,
   CloudSun,
@@ -66,6 +67,7 @@ import {
   Switch,
   SavedPins,
   RepeaterDetails,
+  CoverageRepeaters,
 } from "./MapPanels";
 import MapContextMenu from "./MapContextMenu";
 import { contactLocation } from "./contactLocation";
@@ -673,6 +675,12 @@ function Workspace({ user, demoMode, setUser, page, setPage }) {
     directory.value,
     selectedRepeater,
   ]);
+  const mapPage = page === "dashboard" || page === "atlas";
+  const coverageListReady = showRepeaters && coverageSettings.enabled && !coverage.band.hf;
+  useEffect(() => {
+    if (mapPage && coverageListReady && coverageOrigin)
+      setDrawer((current) => current ?? "repeaters");
+  }, [mapPage, coverageListReady, coverageOrigin]);
   useEffect(() => {
     if (mapLocation && !mapLocation.focusOnly) showLocation(mapLocation);
   }, [mapLocation]);
@@ -968,6 +976,18 @@ function Workspace({ user, demoMode, setUser, page, setPage }) {
             >
               <MapPinned size={18} />
             </button>
+            {mapPage && showRepeaters && (
+              <button
+                className="icon-button"
+                aria-label="Repeaters"
+                title="Repeaters covering the selected location"
+                aria-controls="map-drawer"
+                aria-expanded={drawer === "repeaters"}
+                onClick={() => toggleDrawer("repeaters")}
+              >
+                <RadioTower size={18} />
+              </button>
+            )}
             <button
               className="icon-button"
               aria-label="Radio programming"
@@ -1615,7 +1635,21 @@ function Workspace({ user, demoMode, setUser, page, setPage }) {
               setLinkDestination(null);
             }}
           />
-        ) : (
+        ) : drawer === "repeaters" ? (
+          <CoverageRepeaters
+            origin={coverageOrigin}
+            coverage={coverage}
+            showRepeaters={showRepeaters}
+            directory={directory}
+            onDetails={(id) => selectRepeaters([id])}
+          />
+        ) : drawer === "repeater" ? (
+          <>
+          {showRepeaters && (
+            <button type="button" onClick={() => setDrawer("repeaters")}>
+              Back to coverage repeaters
+            </button>
+          )}
           <RepeaterDetails
             repeater={selectedRepeater}
             rangeSettings={coverageSettings}
@@ -1636,7 +1670,8 @@ function Workspace({ user, demoMode, setUser, page, setPage }) {
             onOfflineDownload={directory.download}
             offlineDownloading={directory.loading}
           />
-        )}
+          </>
+        ) : null}
       </MapDrawer>
       {mapContext && (
         <MapContextMenu

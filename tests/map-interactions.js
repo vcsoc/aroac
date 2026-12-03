@@ -343,6 +343,25 @@ try {
     "aria-selected",
     "true",
   );
+  const coverageDrawer = page.getByRole("complementary", { name: "Repeaters", exact: true });
+  const repeaterList = coverageDrawer.getByRole("list", { name: "Repeaters with coverage rings" });
+  await expect(coverageDrawer).toBeVisible();
+  await expect(repeaterList.getByRole("listitem")).toHaveCount(1);
+  for (const text of ["N0TEST", "0.0 km", "145.2700 MHz", "144.6700 MHz", "-0.6000 MHz", "FM", "100.0 Hz CTCSS"])
+    await expect(repeaterList).toContainText(text);
+  await left.getByRole("tab", { name: "Range", exact: true }).click();
+  const bandSelector = left.getByRole("combobox", { name: "Coverage band" });
+  await bandSelector.selectOption("70cm");
+  await expect(repeaterList.getByRole("listitem")).toHaveCount(1);
+  await expect(repeaterList).toContainText("N0TEST2");
+  await expect(repeaterList).toContainText("DMR");
+  await bandSelector.selectOption("2m");
+  await repeaterList.getByRole("button", { name: "Details for N0TEST" }).click();
+  await expect(page.getByRole("heading", { name: "Repeater details", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Back to coverage repeaters" }).click();
+  await expect(repeaterList).toBeVisible();
+  await coverageDrawer.getByRole("button", { name: "Close side panel" }).click();
+  await left.getByRole("tab", { name: "General", exact: true }).click();
   // Clicking a cluster expands it; individual repeaters then open the details drawer.
   for (let i = 0; i < 3; i++) {
     if (

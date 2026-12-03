@@ -156,9 +156,11 @@ export function MapDrawer({
             ? "Saved locations"
             : kind === "radio"
               ? "Radio programming"
-            : kind === "link"
-              ? "Link planning"
-              : "Repeater details"
+              : kind === "link"
+                ? "Link planning"
+                : kind === "repeaters"
+                  ? "Repeaters"
+                  : "Repeater details"
       }
     >
       <div className="drawer-heading">
@@ -169,9 +171,11 @@ export function MapDrawer({
               ? "Saved locations"
               : kind === "radio"
                 ? "Radio programming"
-              : kind === "link"
-                ? "Link planning"
-                : "Repeater details"}
+                : kind === "link"
+                  ? "Link planning"
+                  : kind === "repeaters"
+                    ? "Repeaters"
+                    : "Repeater details"}
         </h2>
         <button
           className="icon-button"
@@ -606,6 +610,114 @@ export function SavedPins({
     </>
   );
 }
+function ConnectionDetails({ repeater, children }) {
+  const offset = repeater.offsetMHz;
+  return (
+    <dl className="repeater-summary">
+      <dt>Output (RX)</dt>
+      <dd>{repeater.frequencyMHz.toFixed(4)} MHz</dd>
+      <dt>Input (TX)</dt>
+      <dd>
+        {Number.isFinite(offset)
+          ? `${(repeater.frequencyMHz + offset).toFixed(4)} MHz`
+          : "Not supplied"}
+      </dd>
+      <dt>Offset</dt>
+      <dd>
+        {Number.isFinite(offset)
+          ? `${offset >= 0 ? "+" : ""}${offset.toFixed(4)} MHz`
+          : "Not supplied"}
+      </dd>
+      <dt>Mode</dt>
+      <dd>{repeater.mode || "Not supplied"}</dd>
+      <dt>Directory encode</dt>
+      <dd>{directoryTone(repeater.raw?.encode).label}</dd>
+      <dt>Directory decode</dt>
+      <dd>{directoryTone(repeater.raw?.decode).label}</dd>
+      {children}
+    </dl>
+  );
+}
+
+export function CoverageRepeaters({
+  origin,
+  coverage,
+  showRepeaters,
+  directory,
+  onDetails,
+}) {
+  let reason;
+  if (!showRepeaters)
+    reason = "Turn on Show repeaters to see coverage candidates.";
+  else if (!coverage.settings.enabled)
+    reason = "Turn on Estimated range to see coverage candidates.";
+  else if (!origin)
+    reason = "Select a location on the map, a saved marker, or Home.";
+  else if (coverage.band.hf)
+    reason =
+      "Choose a VHF or UHF band in the Range tab to see repeater coverage.";
+  else if (!directory.value)
+    reason = directory.loading
+      ? "Loading repeater directory…"
+      : directory.error || "No repeater directory loaded.";
+  if (reason)
+    return (
+      <p className="drawer-help" role="status">
+        {reason}
+      </p>
+    );
+  const { displayedRepeaters, band, eligible, capped } = coverage;
+  return (
+    <>
+      <p className="repeater-origin" role="status">
+        <strong>{origin.title || origin.label || "Selected location"}</strong>
+        <small>
+          {origin.lat.toFixed(4)}°, {origin.lng.toFixed(4)}° · {band.id}
+        </small>
+        <span>
+          {capped
+            ? `${displayedRepeaters.length} of ${eligible} candidates shown (nearest first)`
+            : `${displayedRepeaters.length} ${displayedRepeaters.length === 1 ? "candidate" : "candidates"} shown`}
+        </span>
+      </p>
+      <p className="drawer-help">
+        Matches the green coverage rings, nearest first. Distances are
+        straight-line from the selected location. Coverage is estimated; verify
+        access, tones and status before transmitting.
+      </p>
+      {displayedRepeaters.length ? (
+        <ol
+          className="coverage-repeater-list"
+          role="list"
+          aria-label="Repeaters with coverage rings"
+        >
+          {displayedRepeaters.map(({ repeater, distanceKm }) => (
+            <li key={repeater.id}>
+              <div className="coverage-repeater-heading">
+                <h3>{repeater.callsign || "Unnamed repeater"}</h3>
+                <strong>{distanceKm.toFixed(1)} km</strong>
+              </div>
+              {repeater.city && <small>{repeater.city}</small>}
+              <ConnectionDetails repeater={repeater} />
+              <button
+                type="button"
+                aria-label={`Details for ${repeater.callsign || "unnamed repeater"}`}
+                onClick={() => onDetails(repeater.id)}
+              >
+                Details
+              </button>
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className="drawer-help">
+          No repeaters on this band are within estimated reach.
+        </p>
+      )}
+    </>
+  );
+}
+
 export function RepeaterDetails({
   repeater,
   rangeSettings,
@@ -682,33 +794,19 @@ export function RepeaterDetails({
           access and per-user tokens are required.
         </Help>
       </section>
-      <dl className="repeater-summary">
-        <dt>Output</dt>
-        <dd>{repeater.frequencyMHz.toFixed(4)} MHz</dd>
-        <dt>Offset</dt>
-        <dd>
-          {repeater.offsetMHz === null
-            ? "Not supplied"
-            : `${repeater.offsetMHz >= 0 ? "+" : ""}${repeater.offsetMHz.toFixed(4)} MHz`}
-        </dd>
-        <dt>Input</dt>
-        <dd>
-          {repeater.offsetMHz === null
-            ? "Not supplied"
-            : (repeater.frequencyMHz + repeater.offsetMHz).toFixed(4) + " MHz"}
-        </dd>
-        <dt>Mode</dt>
-        <dd>{repeater.mode || "Not supplied"}</dd>
-        <dt>Directory “encode” tone</dt>
-        <dd>{directoryTone(repeater.raw?.encode).label}</dd>
-        <dt>Directory “decode” tone</dt>
-        <dd>{directoryTone(repeater.raw?.decode).label}</dd>
+      <ConnectionDetails repeater={repeater}>
         <dt>Grid</dt>
         <dd>{location.grid.toUpperCase()}</dd>
         <dt>Time zone</dt>
         <dd>{location.zone}</dd>
-      </dl>
-      <p className="drawer-help">The provider’s “encode” and “decode” fields are shown above without assuming which direction applies to your radio. Verify the required transmit/access tone with the repeater owner or an up-to-date listing; blank, zero and digital color codes are not analog CTCSS tones. A UV-5R cannot use DMR or other digital modes.</p>
+      </ConnectionDetails>
+      <p className="drawer-help">
+        The provider’s “encode” and “decode” fields are shown above without
+        assuming which direction applies to your radio. Verify the required
+        transmit/access tone with the repeater owner or an up-to-date listing;
+        blank, zero and digital color codes are not analog CTCSS tones. A UV-5R
+        cannot use DMR or other digital modes.
+      </p>
       <div className="button-row">
         <button onClick={() => onRadioList?.(repeater)} disabled={busy}>
           <Radio size={14} /> Add to radio programming list

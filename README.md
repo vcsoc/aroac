@@ -17,6 +17,10 @@ see the license for details.
 
 The supplied `public/aroac-logo.png` is used in the sidebar and About dialog. `node scripts/generate-icons.js` produces Linux PNG, Windows ICO, macOS ICNS and iOS asset-catalog icons from the same source. The Linux x64 AppImage and archive include the green-and-white logo. Native Windows/macOS/iOS packages have **not** been compiled or signed with this artwork here; the historical 0.3.13-preview.12 assets predate it. The legacy application identifier remains to preserve existing local data. The Android scaffold is unsupported and was not regenerated.
 
+## Desktop preview · 0.4.8-preview.4
+
+- Added a right-side Repeaters panel for the selected map location. It lists every displayed green repeater footprint, nearest first, with distance, receive/transmit frequencies, offset, mode and the directory’s encode/decode fields.
+
 ## Desktop release · 0.4.7
 
 The [AROAC 0.4.7 release notes](docs/releases/0.4.7.md) describe the Linux x64 AppImage/archive, Windows x64 installer and macOS ARM64 packages, checksum verification, UI improvements, tests and platform limitations. Download binaries from the [GitHub release](https://github.com/vcsoc/aroac/releases/tag/v0.4.7); the large executable assets are GitHub release assets, not Git blobs. [Previous release notes](docs/releases/0.4.6.md) remain available.
