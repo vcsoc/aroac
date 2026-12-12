@@ -539,10 +539,38 @@ export function Messages({ user }) {
     </>
   );
 }
+const clearFilters = { search: "", mode: "", from: "", to: "" };
+
 export function Logbook() {
   const [rows, setRows] = useState([]),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
+  const [filters, setFilters] = useState(clearFilters);
+  const { search, mode, from, to } = filters;
+  const field = (key) => ({
+    value: filters[key],
+    onChange: (event) => setFilters({ ...filters, [key]: event.target.value }),
+  });
+  const query = search.trim().toLowerCase();
+  const active = Boolean(query || mode || from || to);
+  const invalid = from && to && from > to;
+  const modes = [...new Set(rows.map((row) => row.mode))].sort();
+  const matches = rows.filter((row) => {
+    const day = row.created.slice(0, 10);
+    return (
+      (!from || day >= from) &&
+      (!to || day <= to) &&
+      (!mode || row.mode === mode) &&
+      (!query ||
+        [row.callsign, row.notes, row.frequency].some((value) =>
+          String(value ?? "")
+            .toLowerCase()
+            .includes(query),
+        ))
+    );
+  });
+  const stations = new Set(matches.map((row) => row.callsign.toUpperCase()));
+  const days = new Set(matches.map((row) => row.created.slice(0, 10)));
   const formRef = useRef(null);
   const load = () =>
     api("/logbook")
@@ -576,19 +604,23 @@ export function Logbook() {
         <div>
           <span className="eyebrow">EVERY CONTACT HAS A STORY</span>
           <h2>Your logbook.</h2>
-          <p>{rows.length} contacts · securely scoped to your account</p>
+          <p>
+            {rows.length === 5000 ? "Latest 5,000" : rows.length} contacts ·
+            securely scoped to your account
+          </p>
         </div>
         <div className="button-row">
           <button
             onClick={() =>
-              download("aroac-logbook.adi", adif(rows)).catch((e) =>
-                setError(e.message),
-              )
+              download(
+                active ? "aroac-filtered.adi" : "aroac-logbook.adi",
+                adif(matches),
+              ).catch((e) => setError(e.message))
             }
-            disabled={!rows.length}
+            disabled={!matches.length}
           >
             <Download size={16} />
-            Export ADIF
+            {active ? `Export ${matches.length} matches (ADIF)` : "Export ADIF"}
           </button>
           <button
             className="primary"
@@ -605,60 +637,120 @@ export function Logbook() {
         </p>
       )}
       <div className="logbook-layout">
-        <div className="panel table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>CALLSIGN</th>
-                <th>UTC</th>
-                <th>MHz</th>
-                <th>MODE</th>
-                <th>NOTES</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id}>
-                  <td className="accent">{r.callsign}</td>
-                  <td>{r.created.replace("T", " ").slice(0, 16)}</td>
-                  <td>{r.frequency}</td>
-                  <td>
-                    <span className="mode-tag">{r.mode}</span>
-                  </td>
-                  <td>{r.notes}</td>
-                  <td>
-                    <button
-                      className="icon-button"
-                      aria-label={"Delete contact " + r.callsign}
-                      onClick={async () => {
-                        if (
-                          await confirmAction(
-                            "Delete this contact permanently?",
-                          )
-                        )
-                          try {
-                            await api("/logbook/" + r.id, { method: "DELETE" });
-                            load();
-                          } catch (e) {
-                            setError(e.message);
-                          }
-                      }}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {!rows.length && (
-            <div className="empty">
-              <Radio size={36} />
-              <h3>Your next contact belongs here.</h3>
-              <p>Log your first QSO and export it in ADIF format.</p>
+        <div className="log-history">
+          <div
+            className="log-filters panel"
+            role="search"
+            aria-label="Filter logbook"
+          >
+            <label>
+              Search contacts
+              <input
+                type="search"
+                placeholder="Callsign, notes or MHz"
+                {...field("search")}
+              />
+            </label>
+            <label>
+              Mode
+              <select {...field("mode")}>
+                <option value="">All modes</option>
+                {mode && !modes.includes(mode) && <option>{mode}</option>}
+                {modes.map((item) => (
+                  <option key={item}>{item}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              From (UTC)
+              <input type="date" {...field("from")} />
+            </label>
+            <label>
+              Through (UTC)
+              <input type="date" {...field("to")} />
+            </label>
+            <div className="log-summary">
+              <span role="status">
+                {invalid ? (
+                  "Start date must be on or before the end date."
+                ) : (
+                  <>
+                    <strong className="accent">
+                      {matches.length} of {rows.length}
+                    </strong>{" "}
+                    contacts · {stations.size} unique callsigns · {days.size}{" "}
+                    active days
+                  </>
+                )}
+              </span>
+              <button
+                disabled={!active && !search}
+                onClick={() => setFilters(clearFilters)}
+              >
+                Clear filters
+              </button>
             </div>
-          )}
+          </div>
+          <div className="panel table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>CALLSIGN</th>
+                  <th>UTC</th>
+                  <th>MHz</th>
+                  <th>MODE</th>
+                  <th>NOTES</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {matches.map((r) => (
+                  <tr key={r.id}>
+                    <td className="accent">{r.callsign}</td>
+                    <td>{r.created.replace("T", " ").slice(0, 16)}</td>
+                    <td>{r.frequency}</td>
+                    <td>
+                      <span className="mode-tag">{r.mode}</span>
+                    </td>
+                    <td>{r.notes}</td>
+                    <td>
+                      <button
+                        className="icon-button"
+                        aria-label={"Delete contact " + r.callsign}
+                        onClick={async () => {
+                          if (
+                            await confirmAction(
+                              "Delete this contact permanently?",
+                            )
+                          )
+                            try {
+                              await api("/logbook/" + r.id, {
+                                method: "DELETE",
+                              });
+                              load();
+                            } catch (e) {
+                              setError(e.message);
+                            }
+                        }}
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!!rows.length && !matches.length && (
+              <p className="empty">No contacts match these filters.</p>
+            )}
+            {!rows.length && (
+              <div className="empty">
+                <Radio size={36} />
+                <h3>Your next contact belongs here.</h3>
+                <p>Log your first QSO and export it in ADIF format.</p>
+              </div>
+            )}
+          </div>
         </div>
         <form ref={formRef} className="panel qso-form" onSubmit={submit}>
           <h3>Log contact</h3>

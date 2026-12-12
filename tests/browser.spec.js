@@ -50,6 +50,30 @@ test("desktop registration, logbook, globe and mobile navigation", async ({
     page.getByRole("cell", { name: "W1XYZ", exact: true }),
   ).toBeVisible();
   await expect(logForm).toBeVisible();
+  await logForm.locator('[name="callsign"]').fill("K2ABC");
+  await logForm.locator('[name="notes"]').fill("Field day");
+  await logForm.locator('[name="created"]').fill("2024-06-22T23:59");
+  await logForm.locator('[name="mode"]').selectOption({ index: 1 });
+  await logForm.getByText("Save contact").click();
+  const filters = page.locator(".log-filters");
+  await expect(filters).toContainText("2 of 2");
+  await filters.getByLabel("Search contacts").fill("FIELD");
+  await filters.getByLabel("From").fill("2024-06-22");
+  await filters.getByLabel("Through").fill("2024-06-22");
+  await expect(filters).toContainText("1 of 2");
+  const download = page.waitForEvent("download");
+  await page.getByRole("button", { name: /Export 1 .*ADIF/ }).click();
+  const contents = await (await (await download).createReadStream()).toArray();
+  const exported = Buffer.concat(contents).toString();
+  expect(exported).toContain("K2ABC");
+  expect(exported).not.toContain("W1XYZ");
+  await filters.getByLabel("From").fill("2024-06-23");
+  await expect(filters).toContainText("Start date must");
+  await filters.getByText("Clear filters").click();
+  await filters.getByLabel("Mode").selectOption({ index: 1 });
+  await expect(filters).toContainText("1 of 2");
+  await filters.getByText("Clear filters").click();
+  await expect(filters).toContainText("2 of 2");
   const peerCall = "R" + Date.now().toString().slice(-7) + "B";
   const peerResponse = await request.post("/api/register", {
     data: {

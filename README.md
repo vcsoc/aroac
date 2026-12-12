@@ -17,6 +17,12 @@ see the license for details.
 
 The supplied `public/aroac-logo.png` is used in the sidebar and About dialog. `node scripts/generate-icons.js` produces Linux PNG, Windows ICO, macOS ICNS and iOS asset-catalog icons from the same source. The Linux x64 AppImage and archive include the green-and-white logo. Native Windows/macOS/iOS packages have **not** been compiled or signed with this artwork here; the historical 0.3.13-preview.12 assets predate it. The legacy application identifier remains to preserve existing local data. The Android scaffold is unsupported and was not regenerated.
 
+## Desktop preview · 0.4.8-preview.7
+
+[Preview release notes](docs/releases/0.4.8-preview.7.md)
+
+- Search your logbook, combine mode and UTC date filters, see live statistics and export just the matches as ADIF.
+
 ## Desktop preview · 0.4.8-preview.6
 
 [Preview release notes](docs/releases/0.4.8-preview.6.md)

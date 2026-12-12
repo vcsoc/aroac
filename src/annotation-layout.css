@@ -140,6 +140,31 @@
 .pin-editor.selected .pin-editor-title svg {
   color: #172016;
 }
+.log-history,
+.log-filters label {
+  min-width: 0;
+}
+.log-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(155px, 100%), 1fr));
+  padding: 14px;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.log-filters :is(input, select) {
+  width: 100%;
+  min-width: 0;
+}
+.log-summary {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
 .logbook-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(300px, 370px);
