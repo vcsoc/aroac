@@ -140,6 +140,66 @@
 .pin-editor.selected .pin-editor-title svg {
   color: #172016;
 }
+.logbook-layout .qso-form .qso-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.logbook-layout .qso-opt input {
+  width: 16px;
+  height: 16px;
+}
+.qso-grids,
+.snapshot-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.logbook-layout .qso-form .qso-grids label {
+  grid-column: auto;
+}
+.qso-details {
+  margin: auto;
+  padding: 20px;
+  width: min(780px, 94vw);
+  max-height: 88dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  color: inherit;
+  border: 1px solid var(--border);
+}
+.qso-details::backdrop {
+  background: #0009;
+}
+.snapshot-grid {
+  margin: 16px 0;
+}
+.snapshot-grid section {
+  border-top: 2px solid var(--accent);
+  padding-top: 12px;
+}
+.snapshot-grid dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.snapshot-grid dt {
+  color: var(--muted);
+}
+.snapshot-grid dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 650px) {
+  .snapshot-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .log-history,
 .log-filters label {
   min-width: 0;

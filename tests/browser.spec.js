@@ -74,6 +74,18 @@ test("desktop registration, logbook, globe and mobile navigation", async ({
   await expect(filters).toContainText("1 of 2");
   await filters.getByText("Clear filters").click();
   await expect(filters).toContainText("2 of 2");
+  await logForm.getByLabel("My grid").fill("FN03CK");
+  await logForm.getByLabel("Their grid").fill("FN31PR");
+  await logForm.locator('[name="callsign"]').fill("W1AW");
+  await logForm.getByText("Signal reports & equipment").click();
+  await logForm.getByLabel("Report received").fill("579");
+  await logForm.getByText("Save contact").click();
+  await page.getByRole("button", { name: "Snapshot for W1AW" }).click();
+  const snapshot = page.getByRole("dialog", { name: "Contact snapshot" });
+  await expect(snapshot).toContainText("610.0 km");
+  await expect(snapshot).toContainText("579");
+  await expect(snapshot).toContainText("Lookup disabled");
+  await snapshot.getByText("Close", { exact: true }).click();
   const peerCall = "R" + Date.now().toString().slice(-7) + "B";
   const peerResponse = await request.post("/api/register", {
     data: {

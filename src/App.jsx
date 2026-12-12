@@ -1323,7 +1323,7 @@ function Workspace({ user, demoMode, setUser, page, setPage }) {
                 <Messages user={user} />
               )
             ) : (
-              <Logbook />
+              <Logbook key={user.id} user={user} home={timeSettings.value.home} />
             ))}
           <footer className="footer">
             <span>

@@ -42,6 +42,7 @@ function pin(v) {
     throw Error("Invalid saved location.");
   return p;
 }
+import { parseSnapshot } from "./qsoSnapshot.js";
 function qso(v) {
   const p = {
     callsign: text(v.callsign, 32, "callsign").toUpperCase(),
@@ -49,6 +50,7 @@ function qso(v) {
     mode: text(v.mode, 16, "mode"),
     notes: text(v.notes || "", 2000, "notes"),
     created: v.created,
+    snapshot: parseSnapshot(v.snapshot),
   };
   if (
     !p.callsign ||
@@ -214,9 +216,10 @@ export function installLibrary(app, db) {
       qsos: req.user
         ? db
             .prepare(
-              "SELECT callsign,frequency,mode,notes,created FROM qsos WHERE owner=?",
+              "SELECT callsign,frequency,mode,notes,created,snapshot FROM qsos WHERE owner=?",
             )
             .all(req.user.id)
+            .map((row) => ({ ...row, snapshot: parseSnapshot(row.snapshot) }))
         : [],
     });
   });
@@ -299,7 +302,7 @@ export function installLibrary(app, db) {
             );
           else
             db.prepare(
-              "INSERT INTO qsos(owner,callsign,frequency,mode,notes,created) VALUES(?,?,?,?,?,?)",
+              "INSERT INTO qsos(owner,callsign,frequency,mode,notes,created,snapshot) VALUES(?,?,?,?,?,?,?)",
             ).run(
               req.user.id,
               row.callsign,
@@ -307,6 +310,7 @@ export function installLibrary(app, db) {
               row.mode,
               row.notes,
               row.created,
+              row.snapshot ? JSON.stringify(row.snapshot) : null,
             );
           imported[key]++;
         }

@@ -1,5 +1,6 @@
 import express from "express";
 import { sessionScope } from "./privacy.js";
+import { captureQso, gridPattern, parseSnapshot } from "./qsoSnapshot.js";
 import { installSources } from "./sources.js";
 import { installGeocoding } from "./geocoding.js";
 import { installCities } from "./cities.js";
@@ -89,6 +90,13 @@ export function createApp({
  CREATE TABLE IF NOT EXISTS qsos(id INTEGER PRIMARY KEY,owner INTEGER REFERENCES users(id),callsign TEXT NOT NULL,frequency REAL NOT NULL,mode TEXT NOT NULL,notes TEXT NOT NULL,created TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS feed_cache(name TEXT PRIMARY KEY, value TEXT NOT NULL, fetched INTEGER NOT NULL);
  `);
+  if (
+    !db
+      .prepare("PRAGMA table_info(qsos)")
+      .all()
+      .some((column) => column.name === "snapshot")
+  )
+    db.exec("ALTER TABLE qsos ADD COLUMN snapshot TEXT");
   const app = express();
   app.disable("x-powered-by");
   if (localKey)
@@ -436,10 +444,11 @@ export function createApp({
         .prepare(
           "SELECT * FROM qsos WHERE owner=? ORDER BY created DESC LIMIT 5000",
         )
-        .all(req.user.id),
+        .all(req.user.id)
+        .map((row) => ({ ...row, snapshot: parseSnapshot(row.snapshot) })),
     ),
   );
-  app.post("/api/logbook", requireUser, (req, res) => {
+  app.post("/api/logbook", requireUser, async (req, res) => {
     const { frequency, mode, notes = "", created } = req.body;
     const callsign = call(req.body.callsign);
     if (
@@ -459,9 +468,38 @@ export function createApp({
         400,
         "Check callsign, frequency (MHz), mode and UTC date",
       );
+    const myGrid = call(req.body.myGrid || req.user.grid);
+    const remoteGrid = call(req.body.remoteGrid);
+    if (
+      (myGrid && !gridPattern.test(myGrid)) ||
+      (remoteGrid && !gridPattern.test(remoteGrid))
+    )
+      return fail(res, 400, "Use a 4 or 6 character Maidenhead grid.");
+    const utc = new Date(created).toISOString();
+    const snapshot = await captureQso({
+      callsign,
+      operator: req.user.callsign,
+      myGrid,
+      remoteGrid,
+      created: utc,
+      online: req.body.enrich === true,
+      isOffline,
+      fetcher: sourceFetcher,
+    });
+    for (const [field, label] of Object.entries({
+      sent: "Report sent",
+      received: "Report received",
+      watts: "Power (W)",
+      minutes: "Duration (min)",
+      equipment: "Radio & antenna",
+    })) {
+      const value = req.body[field];
+      if (typeof value === "string" && value.trim())
+        snapshot.contact[label] = value.trim().slice(0, 150);
+    }
     const r = db
       .prepare(
-        "INSERT INTO qsos(owner,callsign,frequency,mode,notes,created) VALUES(?,?,?,?,?,?)",
+        "INSERT INTO qsos(owner,callsign,frequency,mode,notes,created,snapshot) VALUES(?,?,?,?,?,?,?)",
       )
       .run(
         req.user.id,
@@ -469,9 +507,10 @@ export function createApp({
         Number(frequency),
         mode,
         notes,
-        new Date(created).toISOString(),
+        utc,
+        JSON.stringify(snapshot),
       );
-    res.status(201).json({ id: Number(r.lastInsertRowid) });
+    res.status(201).json({ id: Number(r.lastInsertRowid), snapshot });
   });
   app.delete("/api/logbook/:id", requireUser, (req, res) => {
     db.prepare("DELETE FROM qsos WHERE id=? AND owner=?").run(

@@ -670,7 +670,7 @@ async function start() {
     if (
       typeof text !== "string" ||
       text.length > 5_000_000 ||
-      !["aroac-logbook.adi", "aroac-verified-radio-memories.csv"].includes(name)
+      !["aroac-logbook.adi", "aroac-filtered.adi", "aroac-verified-radio-memories.csv"].includes(name)
     )
       throw Error("Invalid export");
     const result = await dialog.showSaveDialog(win, {

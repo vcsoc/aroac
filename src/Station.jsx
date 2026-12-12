@@ -11,7 +11,8 @@ import {
   Eye,
   EyeOff,
 } from "lucide-react";
-import { api, post, adif, download } from "./lib";
+import { ContactSnapshot } from "./ContactSnapshot";
+import { api, post, adif, download, maidenhead } from "./lib";
 import { isNative } from "./platform";
 import { confirmAction } from "./InterfaceUI";
 import { toast, useToastStatus } from "./Toasts";
@@ -541,7 +542,17 @@ export function Messages({ user }) {
 }
 const clearFilters = { search: "", mode: "", from: "", to: "" };
 
-export function Logbook() {
+export function Logbook({ user, home }) {
+  const preference = `qso-lookup:${user.id}:${user.callsign}`;
+  const [enrich, setEnrich] = useState(
+    () => localStorage.getItem(preference) === "yes",
+  );
+  const [selected, setSelected] = useState(null);
+  const myGrid =
+    user.grid ||
+    (Number.isFinite(home.lat) && Number.isFinite(home.lng)
+      ? maidenhead(home.lat, home.lng).toUpperCase()
+      : "");
   const [rows, setRows] = useState([]),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -562,7 +573,14 @@ export function Logbook() {
       (!to || day <= to) &&
       (!mode || row.mode === mode) &&
       (!query ||
-        [row.callsign, row.notes, row.frequency].some((value) =>
+        [
+          row.callsign,
+          row.notes,
+          row.frequency,
+          row.snapshot?.listing.Name,
+          row.snapshot?.listing.City,
+          row.snapshot?.remote.Grid,
+        ].some((value) =>
           String(value ?? "")
             .toLowerCase()
             .includes(query),
@@ -586,7 +604,8 @@ export function Logbook() {
     data.created = new Date(data.created + "Z").toISOString();
     setBusy(true);
     try {
-      await post("/logbook", data);
+      const saved = await post("/logbook", { ...data, enrich });
+      if (enrich) setSelected({ ...data, snapshot: saved.snapshot });
       await load();
       toast(`Logged QSO with ${data.callsign} in your local logbook.`);
       form.reset();
@@ -604,6 +623,9 @@ export function Logbook() {
         <div>
           <span className="eyebrow">EVERY CONTACT HAS A STORY</span>
           <h2>Your logbook.</h2>
+          {selected && (
+            <ContactSnapshot row={selected} close={() => setSelected(null)} />
+          )}
           <p>
             {rows.length === 5000 ? "Latest 5,000" : rows.length} contacts ·
             securely scoped to your account
@@ -714,6 +736,14 @@ export function Logbook() {
                     </td>
                     <td>{r.notes}</td>
                     <td>
+                      {r.snapshot && (
+                        <button
+                          aria-label={`Snapshot for ${r.callsign}`}
+                          onClick={() => setSelected(r)}
+                        >
+                          Snapshot
+                        </button>
+                      )}
                       <button
                         className="icon-button"
                         aria-label={"Delete contact " + r.callsign}
@@ -798,8 +828,78 @@ export function Logbook() {
             Notes
             <input name="notes" maxLength={2000} />
           </label>
+          <details>
+            <summary>Signal reports & equipment</summary>
+            <div className="qso-grids">
+              <label>
+                Report sent
+                <input name="sent" maxLength={16} />
+              </label>
+              <label>
+                Report received
+                <input name="received" maxLength={16} />
+              </label>
+              <label>
+                Power (W)
+                <input name="watts" type="number" min="0" step="any" />
+              </label>
+              <label>
+                Duration (min)
+                <input name="minutes" type="number" min="0" step="any" />
+              </label>
+            </div>
+            <label>
+              Radio & antenna
+              <input name="equipment" maxLength={150} />
+            </label>
+          </details>
+          <label className="qso-opt">
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={enrich}
+              onChange={(e) => {
+                setEnrich(e.target.checked);
+                localStorage.setItem(
+                  preference,
+                  e.target.checked ? "yes" : "no",
+                );
+              }}
+            />
+            Look up callsign & weather on save
+          </label>
+          {enrich && (
+            <small>
+              Sends their base callsign to HamDB and grid centres and date to
+              Open-Meteo. Remembered for this profile. Enter their grid for
+              portable stations.
+            </small>
+          )}
+          <div className="qso-grids">
+            {[
+              ["myGrid", "My grid", myGrid],
+              ["remoteGrid", "Their grid", ""],
+            ].map(([name, label, value]) => (
+              <label key={name}>
+                {label}
+                <input
+                  name={name}
+                  defaultValue={value}
+                  placeholder={
+                    name === "remoteGrid" && enrich ? "Auto" : "e.g. FN31pr"
+                  }
+                  pattern="[a-rA-R]{2}[0-9]{2}([a-xA-X]{2})?"
+                  title="4 or 6 character Maidenhead grid"
+                />
+              </label>
+            ))}
+          </div>
           <button className="primary" disabled={busy}>
-            {busy ? "Saving…" : "Save contact"}
+            {busy
+              ? enrich
+                ? "Capturing snapshot…"
+                : "Saving…"
+              : "Save contact"}
           </button>
         </form>
       </div>
